@@ -1,5 +1,5 @@
 // ============================================
-// App.jsx – Main CloudBox Application (with Sharing)
+// App.jsx – Main CloudBox Application
 // ============================================
 
 import { useState, useEffect, useCallback } from "react";
@@ -13,6 +13,15 @@ import NewFolderModal from "./components/NewFolderModal";
 import ShareModal from "./components/ShareModal";
 import { ToastContainer } from "./components/Toast";
 import Login from "./pages/Login";
+import {
+  CloudLogoIcon,
+  FolderIcon,
+  ChevronRightIcon,
+  ShieldLockIcon,
+  ClockIcon,
+  GridViewIcon,
+  ListViewIcon,
+} from "./components/Icons";
 import {
   listFiles,
   uploadFiles,
@@ -34,6 +43,8 @@ function App() {
   const [activeNav, setActiveNav] = useState("my-files");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState("list");
+  const [sortBy, setSortBy] = useState("name");
 
   const [files, setFiles] = useState([]);
   const [filesLoading, setFilesLoading] = useState(true);
@@ -52,7 +63,11 @@ function App() {
 
   // ─── Helpers ────────────────────────────────────────
   function addToast(message, type = "info") {
-    setToasts((prev) => [...prev, { id: Date.now(), message, type }]);
+    const id =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
+    setToasts((prev) => [...prev, { id, message, type }]);
   }
 
   // ─── Load files when nav or folder changes ─────────
@@ -60,7 +75,6 @@ function App() {
     setFilesLoading(true);
     try {
       if (activeNav === "shared") {
-        // Load files shared with the current user
         const data = await getSharedWithMe();
         setFiles(data.files || []);
       } else {
@@ -83,33 +97,35 @@ function App() {
   }, [user, loadFiles]);
 
   // ─── Load storage usage ────────────────────────────
-  useEffect(() => {
-    if (!user) return;
-    async function loadStorage() {
-      try {
-        const data = await getStorageUsage();
-        setStorageUsed(data.used);
-        setStorageLimit(data.limit);
-      } catch (err) {
-        console.error("Failed to load storage:", err);
-      }
+  const loadStorage = useCallback(async () => {
+    try {
+      const data = await getStorageUsage();
+      setStorageUsed(data.used);
+      setStorageLimit(data.limit);
+    } catch (err) {
+      console.error("Failed to load storage:", err);
     }
-    loadStorage();
-  }, [user]);
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      loadStorage();
+    }
+  }, [user, loadStorage]);
 
   // ─── Page titles ───────────────────────────────────
   const pageTitles = {
     "my-files": "My Files",
     shared: "Shared with Me",
-    recent: "Recent",
+    recent: "Recent Activity",
     trash: "Trash",
   };
 
   const pageSubtitles = {
-    "my-files": "All your files and folders",
-    shared: "Files shared with you by others",
-    recent: "Recently accessed files",
-    trash: "Deleted files — move to trash or restore",
+    "my-files": "All your files, folders, and shared assets in one vault",
+    shared: "Files teammates and collaborators have shared with you",
+    recent: "Your most recently modified files sorted by time",
+    trash: "Items moved to trash — restore or remove permanently",
   };
 
   // ─── File actions ──────────────────────────────────
@@ -128,6 +144,7 @@ function App() {
       const result = await uploadFiles(selectedFiles, currentFolder);
       addToast(result.message, "success");
       loadFiles();
+      loadStorage();
     } catch (err) {
       addToast("Upload failed: " + err.message, "error");
     } finally {
@@ -136,7 +153,6 @@ function App() {
   }
 
   async function handleDownload(file) {
-    // For shared files, use the share download endpoint
     if (activeNav === "shared" && file.shareId) {
       if (demoMode) {
         addToast("Configure AWS S3 credentials to enable downloads", "warning");
@@ -189,6 +205,7 @@ function App() {
       await deleteFile(file.key);
       addToast(`"${file.name}" deleted permanently`, "success");
       loadFiles();
+      loadStorage();
     } catch (err) {
       addToast("Delete failed: " + err.message, "error");
     }
@@ -224,10 +241,23 @@ function App() {
   }
 
   function handleFolderOpen(file) {
-    const folderPath = file.key
-      ? file.key.replace(`${user.id}/files/`, "")
-      : file.name + "/";
+    const prefix = demoMode ? "demo-user/files/" : `${user.id}/files/`;
+    const folderPath = file.key?.startsWith(prefix)
+      ? file.key.slice(prefix.length)
+      : `${currentFolder}${file.name}/`;
     setCurrentFolder(folderPath);
+  }
+
+  function handleSidebarUploadClick() {
+    if (activeNav !== "my-files") {
+      setActiveNav("my-files");
+      setCurrentFolder("");
+      setSidebarOpen(false);
+      setTimeout(() => document.querySelector(".upload-area")?.click(), 0);
+      return;
+    }
+    setSidebarOpen(false);
+    document.querySelector(".upload-area")?.click();
   }
 
   function handleNavChange(nav) {
@@ -236,23 +266,20 @@ function App() {
     setSidebarOpen(false);
   }
 
-  // ─── Share actions ─────────────────────────────────
-
   function handleShare(file) {
     setFileToShare(file);
     setShareModalOpen(true);
   }
 
-  // ─── Search filtering ─────────────────────────────
+  // ─── Search filtering & sorting ────────────────────
   const filteredFiles = searchQuery
     ? files.filter((f) =>
         f.name.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : files;
 
-  // Sort: folders first, then by name
   const sortedFiles = [...filteredFiles].sort((a, b) => {
-    if (activeNav === "recent") {
+    if (activeNav === "recent" || sortBy === "modified") {
       return (
         new Date(b.lastModified || 0).getTime() -
         new Date(a.lastModified || 0).getTime()
@@ -260,6 +287,9 @@ function App() {
     }
     if (a.isFolder && !b.isFolder) return -1;
     if (!a.isFolder && b.isFolder) return 1;
+    if (sortBy === "size") {
+      return (b.size || 0) - (a.size || 0);
+    }
     return a.name.localeCompare(b.name);
   });
 
@@ -267,8 +297,10 @@ function App() {
   if (authLoading) {
     return (
       <div className="app-loading">
-        <span className="app-loading-icon">☁️</span>
-        <p>Loading CloudBox…</p>
+        <div className="app-loading-badge">
+          <CloudLogoIcon size={32} />
+        </div>
+        <p>Loading your CloudBox workspace…</p>
       </div>
     );
   }
@@ -298,7 +330,7 @@ function App() {
       <Sidebar
         activeNav={activeNav}
         onNavChange={handleNavChange}
-        onUploadClick={() => document.querySelector(".upload-area")?.click()}
+        onUploadClick={handleSidebarUploadClick}
         onNewFolderClick={() => setFolderModalOpen(true)}
         storageUsed={storageUsed}
         storageLimit={storageLimit}
@@ -313,37 +345,85 @@ function App() {
         />
 
         <div className="content-area">
-          {/* Page title */}
+          {/* Page Header & Toolbar */}
           <div className="page-header">
-            <h1 className="page-title">{pageTitles[activeNav]}</h1>
-            <p className="page-subtitle">{pageSubtitles[activeNav]}</p>
-
-            {/* Breadcrumbs */}
-            {breadcrumbs.length > 0 && (
-              <div className="breadcrumbs">
-                <button
-                  className="breadcrumb-btn"
-                  onClick={() => setCurrentFolder("")}
-                >
-                  📁 Root
-                </button>
-                {breadcrumbs.map((crumb, index) => (
-                  <span key={index}>
-                    <span className="breadcrumb-sep"> / </span>
-                    <button
-                      className="breadcrumb-btn"
-                      onClick={() =>
-                        setCurrentFolder(
-                          breadcrumbs.slice(0, index + 1).join("/") + "/"
-                        )
-                      }
-                    >
-                      {crumb}
-                    </button>
-                  </span>
-                ))}
+            <div className="page-header-main">
+              <div className="page-title-row">
+                <h1 className="page-title">{pageTitles[activeNav]}</h1>
+                <span className="page-count-pill">
+                  {sortedFiles.length} {sortedFiles.length === 1 ? "item" : "items"}
+                </span>
               </div>
-            )}
+              <p className="page-subtitle">{pageSubtitles[activeNav]}</p>
+
+              {/* Breadcrumbs */}
+              {breadcrumbs.length > 0 && (
+                <nav className="breadcrumbs" aria-label="Folder breadcrumbs">
+                  <button
+                    type="button"
+                    className="breadcrumb-btn"
+                    onClick={() => setCurrentFolder("")}
+                  >
+                    <FolderIcon size={14} filled />
+                    <span>Root</span>
+                  </button>
+                  {breadcrumbs.map((crumb, index) => (
+                    <span key={index} className="breadcrumb-item">
+                      <span className="breadcrumb-sep">
+                        <ChevronRightIcon size={13} />
+                      </span>
+                      <button
+                        type="button"
+                        className="breadcrumb-btn"
+                        onClick={() =>
+                          setCurrentFolder(
+                            breadcrumbs.slice(0, index + 1).join("/") + "/"
+                          )
+                        }
+                      >
+                        {crumb}
+                      </button>
+                    </span>
+                  ))}
+                </nav>
+              )}
+            </div>
+
+            <div className="page-toolbar">
+              {activeNav !== "recent" && (
+                <select
+                  className="sort-select"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort files"
+                >
+                  <option value="name">Sort: Name</option>
+                  <option value="modified">Sort: Newest</option>
+                  <option value="size">Sort: Size</option>
+                </select>
+              )}
+
+              <div className="view-switcher" role="group" aria-label="View mode">
+                <button
+                  type="button"
+                  className={`view-switch-btn ${viewMode === "list" ? "active" : ""}`}
+                  onClick={() => setViewMode("list")}
+                  title="List view"
+                  aria-label="List view"
+                >
+                  <ListViewIcon size={16} />
+                </button>
+                <button
+                  type="button"
+                  className={`view-switch-btn ${viewMode === "grid" ? "active" : ""}`}
+                  onClick={() => setViewMode("grid")}
+                  title="Grid view"
+                  aria-label="Grid view"
+                >
+                  <GridViewIcon size={16} />
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Upload area (only on My Files) */}
@@ -353,12 +433,14 @@ function App() {
 
           {activeNav === "my-files" && !demoMode && !canUpload && (
             <div className="feature-notice">
-              <span>🔒</span>
+              <div className="feature-notice-icon">
+                <ShieldLockIcon size={18} />
+              </div>
               <div>
                 <strong>Uploads are restricted</strong>
                 <p>
-                  This account can view files but is not authorized to upload
-                  them. Sign in with the authorized account to upload.
+                  This account can view and share files, while uploads are restricted
+                  to the authorized workspace owner.
                 </p>
               </div>
             </div>
@@ -376,20 +458,23 @@ function App() {
           {/* Recent files notice */}
           {activeNav === "recent" && (
             <div className="feature-notice">
-              <span>🕐</span>
+              <div className="feature-notice-icon">
+                <ClockIcon size={18} />
+              </div>
               <div>
-                <strong>Recent Files</strong>
+                <strong>Recent Activity</strong>
                 <p>
-                  Shows your most recently modified files, sorted by date.
+                  Showing your most recently modified files sorted chronologically.
                 </p>
               </div>
             </div>
           )}
 
-          {/* File table */}
+          {/* File table / grid */}
           <FileTable
             files={sortedFiles}
             loading={filesLoading}
+            viewMode={viewMode}
             onFolderOpen={handleFolderOpen}
             onDownload={handleDownload}
             onMoveToTrash={handleMoveToTrash}

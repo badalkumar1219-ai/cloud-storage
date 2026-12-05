@@ -1,14 +1,25 @@
 // ============================================
-// FileTable – Displays files & folders (with Sharing)
+// FileTable – List & Grid File Explorer
 // ============================================
 
-import { formatFileSize, formatDate, getFileType, getFileIcon } from "../utils/format";
+import { formatFileSize, formatDate, getFileType } from "../utils/format";
 import { useAuth } from "../context/AuthContext";
+import FileBadge from "./FileBadge";
+import {
+  ShareIcon,
+  DownloadIcon,
+  TrashIcon,
+  RestoreIcon,
+  EyeIcon,
+  FolderIcon,
+  AlertIcon,
+} from "./Icons";
 import "./FileTable.css";
 
 function FileTable({
   files,
   loading,
+  viewMode = "list",
   onFolderOpen,
   onDownload,
   onMoveToTrash,
@@ -22,9 +33,15 @@ function FileTable({
   if (loading) {
     return (
       <div className="file-table-wrapper">
-        <div className="file-loading">
-          <div className="spinner"></div>
-          <p>Loading files…</p>
+        <div className="file-skeleton-list" aria-label="Loading files">
+          {[1, 2, 3, 4, 5].map((row) => (
+            <div key={row} className="skeleton-row">
+              <div className="skeleton-icon" />
+              <div className="skeleton-line wide" />
+              <div className="skeleton-line short" />
+              <div className="skeleton-line short" />
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -34,152 +51,250 @@ function FileTable({
     return (
       <div className="file-table-wrapper">
         <div className="file-empty">
-          <span className="empty-icon">📂</span>
-          <h3>No files here</h3>
+          <div className="empty-badge">
+            {activeNav === "trash" ? <TrashIcon size={26} /> : <FolderIcon size={26} filled />}
+          </div>
+          <h3>
+            {activeNav === "trash"
+              ? "Trash is empty"
+              : activeNav === "shared"
+              ? "Nothing shared yet"
+              : "No files found"}
+          </h3>
           <p>
             {activeNav === "trash"
-              ? "Your trash is empty"
+              ? "Deleted items stay here until you restore or permanently remove them."
               : activeNav === "shared"
-              ? "No files have been shared with you yet"
-              : "Upload files or create a folder to get started"}
+              ? "Files that teammates share with your email will appear here."
+              : "Drop files above or create a new folder to start organizing your drive."}
           </p>
         </div>
       </div>
     );
   }
 
-  // "Shared with Me" view has extra columns
   const isSharedView = activeNav === "shared";
+
+  function renderActions(file) {
+    if (activeNav === "trash") {
+      return (
+        <>
+          <button
+            className="action-btn restore-btn"
+            title="Restore"
+            aria-label={`Restore ${file.name}`}
+            onClick={() => onRestore?.(file)}
+          >
+            <RestoreIcon size={16} />
+          </button>
+          <button
+            className="action-btn delete-btn"
+            title="Delete permanently"
+            aria-label={`Permanently delete ${file.name}`}
+            onClick={() => onDelete?.(file)}
+          >
+            <TrashIcon size={16} />
+          </button>
+        </>
+      );
+    }
+
+    if (isSharedView) {
+      return (
+        <>
+          {file.permission === "download" && (
+            <button
+              className="action-btn download-btn"
+              title="Download"
+              aria-label={`Download ${file.name}`}
+              onClick={() => onDownload?.(file)}
+            >
+              <DownloadIcon size={16} />
+            </button>
+          )}
+          <span
+            className={`permission-pill ${
+              file.permission === "download" ? "download" : "view"
+            }`}
+            title={file.permission === "download" ? "Can download" : "View only"}
+          >
+            {file.permission === "download" ? (
+              <>
+                <DownloadIcon size={13} />
+                <span>Download</span>
+              </>
+            ) : (
+              <>
+                <EyeIcon size={13} />
+                <span>View only</span>
+              </>
+            )}
+          </span>
+        </>
+      );
+    }
+
+    return (
+      <>
+        {!file.isFolder && (
+          <button
+            className="action-btn share-btn"
+            title="Share"
+            aria-label={`Share ${file.name}`}
+            onClick={() => onShare?.(file)}
+          >
+            <ShareIcon size={16} />
+          </button>
+        )}
+        {!file.isFolder && (
+          <button
+            className="action-btn download-btn"
+            title="Download"
+            aria-label={`Download ${file.name}`}
+            onClick={() => onDownload?.(file)}
+          >
+            <DownloadIcon size={16} />
+          </button>
+        )}
+        <button
+          className="action-btn trash-btn"
+          title="Move to trash"
+          aria-label={`Move ${file.name} to trash`}
+          onClick={() => onMoveToTrash?.(file)}
+        >
+          <TrashIcon size={16} />
+        </button>
+      </>
+    );
+  }
 
   return (
     <div className="file-table-wrapper">
       {/* Demo data banner */}
       {demoMode && activeNav !== "shared" && (
         <div className="demo-banner">
-          ℹ️ These files are <strong>demo data</strong> for preview purposes.
-          Configure AWS S3 in your <code>.env</code> file to enable real file
-          storage.
+          <AlertIcon size={16} />
+          <span>
+            Showing <strong>demo files</strong>. Configure AWS S3 in{" "}
+            <code>backend/.env</code> to enable live uploads and downloads.
+          </span>
         </div>
       )}
 
-      <table className="file-table">
-        <thead>
-          <tr>
-            <th className="col-name">Name</th>
-            {isSharedView && <th className="col-shared-by">Shared By</th>}
-            <th className="col-type">Type</th>
-            <th className="col-size">Size</th>
-            <th className="col-modified">
-              {isSharedView ? "Shared On" : "Last Modified"}
-            </th>
-            <th className="col-actions">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
+      {viewMode === "grid" ? (
+        <div className="file-grid">
           {files.map((file) => (
-            <tr
+            <article
               key={file.id}
-              className="file-row"
+              className={`file-card ${file.isFolder ? "is-folder" : ""}`}
               onDoubleClick={() => file.isFolder && onFolderOpen?.(file)}
             >
-              <td className="col-name">
-                <span className="file-icon">{getFileIcon(file)}</span>
-                <span
-                  className={`file-name ${file.isFolder ? "folder-name" : ""}`}
-                  onClick={() => file.isFolder && onFolderOpen?.(file)}
-                >
-                  {file.name}
-                </span>
-              </td>
-              {isSharedView && (
-                <td className="col-shared-by">
-                  <div className="shared-by-info">
-                    {file.sharedByAvatar ? (
-                      <img
-                        src={file.sharedByAvatar}
-                        alt=""
-                        className="shared-by-avatar"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <span className="shared-by-icon">👤</span>
-                    )}
-                    <span>{file.sharedBy}</span>
-                  </div>
-                </td>
-              )}
-              <td className="col-type">{getFileType(file)}</td>
-              <td className="col-size">{formatFileSize(file.size)}</td>
-              <td className="col-modified">{formatDate(file.lastModified)}</td>
-              <td className="col-actions">
-                <div className="action-buttons">
-                  {activeNav === "trash" ? (
-                    <>
-                      <button
-                        className="action-btn restore-btn"
-                        title="Restore"
-                        onClick={() => onRestore?.(file)}
-                      >
-                        ♻️
-                      </button>
-                      <button
-                        className="action-btn delete-btn"
-                        title="Delete permanently"
-                        onClick={() => onDelete?.(file)}
-                      >
-                        🗑️
-                      </button>
-                    </>
-                  ) : isSharedView ? (
-                    <>
-                      {file.permission === "download" && (
-                        <button
-                          className="action-btn download-btn"
-                          title="Download"
-                          onClick={() => onDownload?.(file)}
-                        >
-                          ⬇️
-                        </button>
-                      )}
-                      <span className="permission-badge">
-                        {file.permission === "download" ? "📥" : "👁️"}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      {!file.isFolder && (
-                        <button
-                          className="action-btn share-btn"
-                          title="Share"
-                          onClick={() => onShare?.(file)}
-                        >
-                          🔗
-                        </button>
-                      )}
-                      {!file.isFolder && (
-                        <button
-                          className="action-btn download-btn"
-                          title="Download"
-                          onClick={() => onDownload?.(file)}
-                        >
-                          ⬇️
-                        </button>
-                      )}
-                      <button
-                        className="action-btn trash-btn"
-                        title="Move to trash"
-                        onClick={() => onMoveToTrash?.(file)}
-                      >
-                        🗑️
-                      </button>
-                    </>
-                  )}
-                </div>
-              </td>
-            </tr>
+              <div className="file-card-top">
+                <FileBadge file={file} size="lg" />
+                <div className="file-card-actions">{renderActions(file)}</div>
+              </div>
+
+              <div className="file-card-body">
+                {file.isFolder ? (
+                  <button
+                    type="button"
+                    className="file-card-name folder-link"
+                    onClick={() => onFolderOpen?.(file)}
+                    title={file.name}
+                  >
+                    {file.name}
+                  </button>
+                ) : (
+                  <p className="file-card-name" title={file.name}>
+                    {file.name}
+                  </p>
+                )}
+
+                <p className="file-card-meta">
+                  <span>{getFileType(file)}</span>
+                  {!file.isFolder && <span>· {formatFileSize(file.size)}</span>}
+                </p>
+
+                {isSharedView && file.sharedBy && (
+                  <p className="file-card-shared">Shared by {file.sharedBy}</p>
+                )}
+              </div>
+            </article>
           ))}
-        </tbody>
-      </table>
+        </div>
+      ) : (
+        <div className="file-table-scroll">
+          <table className="file-table">
+            <thead>
+              <tr>
+                <th className="col-name-th">Name</th>
+                {isSharedView && <th className="col-shared-by">Shared By</th>}
+                <th className="col-type">Type</th>
+                <th className="col-size">Size</th>
+                <th className="col-modified">
+                  {isSharedView ? "Shared On" : "Last Modified"}
+                </th>
+                <th className="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {files.map((file) => (
+                <tr
+                  key={file.id}
+                  className="file-row"
+                  onDoubleClick={() => file.isFolder && onFolderOpen?.(file)}
+                >
+                  <td className="col-name">
+                    <FileBadge file={file} size="md" />
+                    {file.isFolder ? (
+                      <button
+                        type="button"
+                        className="file-name folder-name"
+                        onClick={() => onFolderOpen?.(file)}
+                      >
+                        {file.name}
+                      </button>
+                    ) : (
+                      <span className="file-name" title={file.name}>
+                        {file.name}
+                      </span>
+                    )}
+                  </td>
+
+                  {isSharedView && (
+                    <td className="col-shared-by">
+                      <div className="shared-by-info">
+                        {file.sharedByAvatar ? (
+                          <img
+                            src={file.sharedByAvatar}
+                            alt=""
+                            className="shared-by-avatar"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <span className="shared-by-initial">
+                            {file.sharedBy?.charAt(0)?.toUpperCase() || "U"}
+                          </span>
+                        )}
+                        <span>{file.sharedBy}</span>
+                      </div>
+                    </td>
+                  )}
+
+                  <td className="col-type">
+                    <span className="type-chip">{getFileType(file)}</span>
+                  </td>
+                  <td className="col-size">{formatFileSize(file.size)}</td>
+                  <td className="col-modified">{formatDate(file.lastModified)}</td>
+                  <td className="col-actions">
+                    <div className="action-buttons">{renderActions(file)}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

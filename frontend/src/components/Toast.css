@@ -1,5 +1,5 @@
 /* ============================================
-   Toast Styles
+   Toast Styles – Warm Matte Charcoal Toasts
    ============================================ */
 
 .toast-container {
@@ -15,14 +15,16 @@
 .toast {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  min-width: 280px;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 13px;
+  background: #2b2724;
+  color: #faf7f2;
+  border: 1px solid rgba(231, 226, 216, 0.16);
+  box-shadow: 0 14px 32px rgba(36, 33, 29, 0.26);
+  min-width: 290px;
   max-width: 420px;
-  transition: opacity 0.3s, transform 0.3s;
+  transition: opacity 0.28s, transform 0.28s;
 }
 
 .toast-enter {
@@ -32,49 +34,61 @@
 
 .toast-exit {
   opacity: 0;
-  transform: translateY(20px);
-}
-
-.toast-success {
-  border-left: 4px solid #34a853;
-}
-
-.toast-error {
-  border-left: 4px solid #ea4335;
-}
-
-.toast-info {
-  border-left: 4px solid var(--color-accent);
-}
-
-.toast-warning {
-  border-left: 4px solid #fbbc05;
+  transform: translateY(16px);
 }
 
 .toast-icon {
-  font-size: 18px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+}
+
+.toast-icon-success {
+  background: rgba(110, 175, 146, 0.22);
+  color: #9dd9bd;
+}
+
+.toast-icon-error {
+  background: rgba(217, 108, 108, 0.22);
+  color: #f3b0b0;
+}
+
+.toast-icon-info {
+  background: rgba(207, 114, 77, 0.24);
+  color: #f3b59b;
+}
+
+.toast-icon-warning {
+  background: rgba(217, 159, 77, 0.24);
+  color: #f6cf90;
 }
 
 .toast-message {
   flex: 1;
-  font-size: 14px;
-  color: #3c4043;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #faf7f2;
 }
 
 .toast-close {
   background: none;
   border: none;
-  font-size: 14px;
   cursor: pointer;
-  color: #9aa0a6;
-  padding: 2px 6px;
-  border-radius: 4px;
+  color: #b8b0a6;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  transition: background 0.15s, color 0.15s;
 }
 
 .toast-close:hover {
-  background: #f1f3f4;
-  color: #3c4043;
+  background: rgba(255, 250, 240, 0.12);
+  color: #fffefb;
 }
 
 /* ---- Responsive ---- */

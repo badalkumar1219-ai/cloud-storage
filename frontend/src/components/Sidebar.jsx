@@ -1,9 +1,19 @@
 // ============================================
-// Sidebar – Navigation panel (Complete)
+// Sidebar – Dark Slate Workspace Navigation
 // ============================================
 
 import { useAuth } from "../context/AuthContext";
 import { formatFileSize } from "../utils/format";
+import {
+  CloudLogoIcon,
+  UploadIcon,
+  FolderPlusIcon,
+  FolderIcon,
+  UsersIcon,
+  ClockIcon,
+  TrashIcon,
+  HardDriveIcon,
+} from "./Icons";
 import "./Sidebar.css";
 
 function Sidebar({
@@ -17,65 +27,87 @@ function Sidebar({
   const { demoMode, canUpload } = useAuth();
 
   const navItems = [
-    { id: "my-files", label: "My Files", icon: "📁" },
-    { id: "shared", label: "Shared with Me", icon: "👥" },
-    { id: "recent", label: "Recent", icon: "🕐" },
-    { id: "trash", label: "Trash", icon: "🗑️" },
+    { id: "my-files", label: "My Files", Icon: FolderIcon },
+    { id: "shared", label: "Shared with Me", Icon: UsersIcon },
+    { id: "recent", label: "Recent", Icon: ClockIcon },
+    { id: "trash", label: "Trash", Icon: TrashIcon },
   ];
 
   const usedPercent =
-    storageLimit > 0 ? Math.round((storageUsed / storageLimit) * 100) : 0;
+    storageLimit > 0 ? Math.min(Math.round((storageUsed / storageLimit) * 100), 100) : 0;
 
   return (
     <aside className="sidebar">
       {/* Logo */}
       <div className="sidebar-logo">
-        <span className="logo-icon">☁️</span>
-        <span className="logo-text">CloudBox</span>
+        <div className="logo-badge">
+          <CloudLogoIcon size={22} />
+        </div>
+        <div className="logo-meta">
+          <span className="logo-text">CloudBox</span>
+          <span className="logo-sub">Cloud Workspace</span>
+        </div>
       </div>
 
-      {/* Action Buttons */}
+      {/* Primary Action Buttons */}
       <div className="sidebar-actions">
         {canUpload && (
           <button className="btn btn-upload" onClick={onUploadClick}>
-            <span className="btn-icon">⬆️</span> Upload Files
+            <UploadIcon size={17} />
+            <span>Upload Files</span>
           </button>
         )}
         <button className="btn btn-folder" onClick={onNewFolderClick}>
-          <span className="btn-icon">➕</span> New Folder
+          <FolderPlusIcon size={17} />
+          <span>New Folder</span>
         </button>
       </div>
 
       {/* Navigation */}
-      <nav className="sidebar-nav">
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            className={`nav-item ${activeNav === item.id ? "active" : ""}`}
-            onClick={() => onNavChange(item.id)}
-          >
-            <span className="nav-icon">{item.icon}</span>
-            <span className="nav-label">{item.label}</span>
-          </button>
-        ))}
+      <div className="sidebar-section-label">Workspace</div>
+      <nav className="sidebar-nav" aria-label="Primary navigation">
+        {navItems.map((item) => {
+          const NavIcon = item.Icon;
+          const isActive = activeNav === item.id;
+          return (
+            <button
+              key={item.id}
+              className={`nav-item ${isActive ? "active" : ""}`}
+              onClick={() => onNavChange(item.id)}
+            >
+              <span className="nav-icon">
+                <NavIcon size={18} />
+              </span>
+              <span className="nav-label">{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {/* Storage Indicator */}
       <div className="storage-indicator">
-        <div className="storage-header">
-          <span>Storage</span>
-          <span>
-            {formatFileSize(storageUsed)} of {formatFileSize(storageLimit)}
+        <div className="storage-top">
+          <span className="storage-title">
+            <HardDriveIcon size={15} />
+            Storage
           </span>
+          <span className="storage-pct">{usedPercent}%</span>
         </div>
+
         <div className="storage-bar">
           <div
             className="storage-fill"
-            style={{ width: `${Math.min(usedPercent, 100)}%` }}
-          ></div>
+            style={{ width: `${Math.max(usedPercent, usedPercent > 0 ? 3 : 0)}%` }}
+          />
         </div>
+
+        <div className="storage-caption">
+          <span>{formatFileSize(storageUsed)} used</span>
+          <span>{formatFileSize(storageLimit)}</span>
+        </div>
+
         {demoMode && (
-          <p className="storage-note">Demo data — no real storage used</p>
+          <p className="storage-note">Demo mode — no real S3 storage used</p>
         )}
       </div>
     </aside>

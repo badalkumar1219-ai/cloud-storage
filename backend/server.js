@@ -93,7 +93,13 @@ app.use("/api/share", shareRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error("Server error:", err);
-  res.status(500).json({ error: "Internal server error" });
+  if (err.name === "MulterError") {
+    return res.status(400).json({ error: err.message || "File upload error" });
+  }
+  const status = Number.isInteger(err.status) ? err.status : 500;
+  res.status(status).json({
+    error: status >= 500 ? "Internal server error" : err.message || "Request failed",
+  });
 });
 
 // --------------- Start server ---------------

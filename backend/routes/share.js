@@ -27,19 +27,41 @@ const {
   removeShareLink,
 } = require("../config/shareStore");
 
+function isShareableFileKey(userId, fileKey) {
+  if (typeof fileKey !== "string" || !fileKey) return false;
+  if (fileKey.split("/").some((segment) => segment === "..")) return false;
+  if (fileKey.startsWith(`${userId}/files/`)) return true;
+  return !isS3Configured && fileKey.startsWith("demo-user/files/");
+}
+
+function isValidEmail(email) {
+  return typeof email === "string" && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 // ─── SHARE A FILE BY EMAIL ──────────────────────────
 router.post("/", isAuthenticated, (req, res) => {
   try {
-    const { fileKey, fileName, fileSize, recipientEmail, permission } = req.body;
+    const { fileKey, fileName, fileSize, recipientEmail, permission } = req.body || {};
+    const normalizedRecipient = typeof recipientEmail === "string" ? recipientEmail.trim().toLowerCase() : "";
 
-    if (!fileKey || !fileName || !recipientEmail) {
+    if (!fileKey || !fileName || !normalizedRecipient) {
       return res.status(400).json({
         error: "fileKey, fileName, and recipientEmail are required",
       });
     }
 
+    if (!isValidEmail(normalizedRecipient)) {
+      return res.status(400).json({ error: "Enter a valid recipient email address" });
+    }
+
+    if (!isShareableFileKey(req.user.id, fileKey)) {
+      return res.status(403).json({ error: "You can only share your own files" });
+    }
+
+    const normalizedPermission = permission === "view" ? "view" : "download";
+
     // Don't allow sharing with yourself
-    if (recipientEmail.toLowerCase() === req.user.email.toLowerCase()) {
+    if (normalizedRecipient === req.user.email.toLowerCase()) {
       return res.status(400).json({ error: "You cannot share a file with yourself" });
     }
 
@@ -47,12 +69,13 @@ router.post("/", isAuthenticated, (req, res) => {
     const existing = getShares().find(
       (s) =>
         s.fileKey === fileKey &&
-        s.sharedWithEmail.toLowerCase() === recipientEmail.toLowerCase()
+        s.ownerId === req.user.id &&
+        s.sharedWithEmail.toLowerCase() === normalizedRecipient
     );
 
     if (existing) {
       return res.status(400).json({
-        error: `This file is already shared with ${recipientEmail}`,
+        error: `This file is already shared with ${normalizedRecipient}`,
       });
     }
 
@@ -65,15 +88,15 @@ router.post("/", isAuthenticated, (req, res) => {
       ownerName: req.user.name,
       ownerEmail: req.user.email,
       ownerAvatar: req.user.avatar || "",
-      sharedWithEmail: recipientEmail.toLowerCase(),
-      permission: permission || "view", // "view" or "download"
+      sharedWithEmail: normalizedRecipient,
+      permission: normalizedPermission, // "view" or "download"
       sharedAt: new Date().toISOString(),
     };
 
     addShare(share);
 
     res.json({
-      message: `File shared with ${recipientEmail}`,
+      message: `File shared with ${normalizedRecipient}`,
       share,
     });
   } catch (error) {
@@ -175,13 +198,19 @@ router.delete("/:id", isAuthenticated, (req, res) => {
 // ─── CREATE A SHAREABLE LINK ────────────────────────
 router.post("/link", isAuthenticated, (req, res) => {
   try {
-    const { fileKey, fileName, fileSize, permission } = req.body;
+    const { fileKey, fileName, fileSize, permission } = req.body || {};
 
     if (!fileKey || !fileName) {
       return res.status(400).json({
         error: "fileKey and fileName are required",
       });
     }
+
+    if (!isShareableFileKey(req.user.id, fileKey)) {
+      return res.status(403).json({ error: "You can only create share links for your own files" });
+    }
+
+    const normalizedPermission = permission === "view" ? "view" : "download";
 
     // Check if a link already exists for this file by this user
     const existing = getShareLinks().find(
@@ -206,7 +235,7 @@ router.post("/link", isAuthenticated, (req, res) => {
       fileSize: fileSize || 0,
       ownerId: req.user.id,
       ownerName: req.user.name,
-      permission: permission || "download",
+      permission: normalizedPermission,
       createdAt: new Date().toISOString(),
     };
 

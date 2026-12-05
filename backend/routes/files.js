@@ -136,14 +136,54 @@ function getUserPrefix(userId, section = "files") {
 
 // ─── Helper: Extract filename from S3 key ────────────
 function getFileName(key, prefix) {
-  return key.replace(prefix, "").replace(/\/$/, "");
+  const stripped = key.startsWith(prefix) ? key.slice(prefix.length) : key;
+  return stripped.replace(/\/$/, "");
+}
+
+// ─── Helper: Validate relative folder path ───────────
+function sanitizeFolderPath(folder) {
+  if (!folder) return "";
+  if (typeof folder !== "string") return null;
+  const normalized = folder.replace(/\\/g, "/");
+  if (
+    normalized.startsWith("/") ||
+    normalized.split("/").some((segment) => segment === "..")
+  ) {
+    return null;
+  }
+  return normalized.endsWith("/") ? normalized : `${normalized}/`;
+}
+
+// ─── Helper: Verify S3 key belongs to user ───────────
+function isOwnedKey(userId, key, section) {
+  if (typeof key !== "string" || !key) return false;
+  if (key.split("/").some((segment) => segment === "..")) return false;
+  if (section) {
+    return key.startsWith(`${userId}/${section}/`);
+  }
+  return key.startsWith(`${userId}/files/`) || key.startsWith(`${userId}/trash/`);
+}
+
+// ─── Helper: Encode S3 CopySource safely ─────────────
+function encodeCopySource(bucket, key) {
+  const encodedKey = key
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `${bucket}/${encodedKey}`;
 }
 
 // ─── LIST FILES ──────────────────────────────────────
 router.get("/", isAuthenticated, async (req, res) => {
   try {
-    const section = req.query.section || "files"; // "files" or "trash"
-    const folder = req.query.folder || "";        // subfolder path
+    const section = req.query.section === "trash" ? "trash" : "files";
+    if (req.query.section && req.query.section !== "files" && req.query.section !== "trash") {
+      return res.status(400).json({ error: "Invalid section" });
+    }
+    const folder = sanitizeFolderPath(req.query.folder || "");
+    if (folder === null) {
+      return res.status(400).json({ error: "Invalid folder path" });
+    }
 
     // Demo mode
     if (!isS3Configured) {
@@ -229,12 +269,19 @@ router.post(
         return res.status(400).json({ error: "No files provided" });
       }
 
-      const folder = req.body.folder || "";
+      const folder = sanitizeFolderPath(req.body.folder || "");
+      if (folder === null) {
+        return res.status(400).json({ error: "Invalid folder path" });
+      }
       const prefix = getUserPrefix(req.user.id) + folder;
       const uploaded = [];
 
       for (const file of req.files) {
-        const key = prefix + file.originalname;
+        const safeName = file.originalname.split(/[/\\]/).pop();
+        if (!safeName || safeName === "." || safeName === "..") {
+          return res.status(400).json({ error: "Invalid file name" });
+        }
+        const key = prefix + safeName;
 
         const command = new PutObjectCommand({
           Bucket: BUCKET_NAME,
@@ -246,7 +293,7 @@ router.post(
         await s3Client.send(command);
 
         uploaded.push({
-          name: file.originalname,
+          name: safeName,
           key,
           size: file.size,
           type: file.mimetype,
@@ -271,6 +318,14 @@ router.get("/download", isAuthenticated, async (req, res) => {
 
     if (!key) {
       return res.status(400).json({ error: "File key is required" });
+    }
+
+    if (!isOwnedKey(req.user.id, key)) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+
+    if (key.endsWith("/")) {
+      return res.status(400).json({ error: "Cannot download a folder directly" });
     }
 
     if (!isS3Configured) {
@@ -304,6 +359,10 @@ router.delete("/", isAuthenticated, async (req, res) => {
       return res.status(400).json({ error: "File key is required" });
     }
 
+    if (!isOwnedKey(req.user.id, key)) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+
     if (!isS3Configured) {
       return res.status(503).json({
         error: "AWS S3 is not configured.",
@@ -328,10 +387,23 @@ router.delete("/", isAuthenticated, async (req, res) => {
 // ─── CREATE FOLDER ───────────────────────────────────
 router.post("/folder", isAuthenticated, async (req, res) => {
   try {
-    const { name, parentFolder = "" } = req.body;
+    const { name, parentFolder = "" } = req.body || {};
+    const trimmedName = typeof name === "string" ? name.trim() : "";
 
-    if (!name) {
-      return res.status(400).json({ error: "Folder name is required" });
+    if (
+      !trimmedName ||
+      trimmedName.length > 100 ||
+      trimmedName.includes("/") ||
+      trimmedName.includes("\\") ||
+      trimmedName === "." ||
+      trimmedName === ".."
+    ) {
+      return res.status(400).json({ error: "Enter a valid folder name" });
+    }
+
+    const safeParent = sanitizeFolderPath(parentFolder);
+    if (safeParent === null) {
+      return res.status(400).json({ error: "Invalid parent folder path" });
     }
 
     if (!isS3Configured) {
@@ -341,8 +413,8 @@ router.post("/folder", isAuthenticated, async (req, res) => {
       });
     }
 
-    const prefix = getUserPrefix(req.user.id) + parentFolder;
-    const folderKey = prefix + name + "/";
+    const prefix = getUserPrefix(req.user.id) + safeParent;
+    const folderKey = prefix + trimmedName + "/";
 
     // Create an empty object with trailing slash (S3 folder convention)
     const command = new PutObjectCommand({
@@ -372,6 +444,10 @@ router.post("/trash", isAuthenticated, async (req, res) => {
       return res.status(400).json({ error: "File key is required" });
     }
 
+    if (!isOwnedKey(req.user.id, key, "files")) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+
     if (!isS3Configured) {
       return res.status(503).json({
         error: "AWS S3 is not configured.",
@@ -389,7 +465,7 @@ router.post("/trash", isAuthenticated, async (req, res) => {
     await s3Client.send(
       new CopyObjectCommand({
         Bucket: BUCKET_NAME,
-        CopySource: `${BUCKET_NAME}/${key}`,
+        CopySource: encodeCopySource(BUCKET_NAME, key),
         Key: trashKey,
       })
     );
@@ -418,6 +494,10 @@ router.post("/restore", isAuthenticated, async (req, res) => {
       return res.status(400).json({ error: "File key is required" });
     }
 
+    if (!isOwnedKey(req.user.id, key, "trash")) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+
     if (!isS3Configured) {
       return res.status(503).json({
         error: "AWS S3 is not configured.",
@@ -435,7 +515,7 @@ router.post("/restore", isAuthenticated, async (req, res) => {
     await s3Client.send(
       new CopyObjectCommand({
         Bucket: BUCKET_NAME,
-        CopySource: `${BUCKET_NAME}/${key}`,
+        CopySource: encodeCopySource(BUCKET_NAME, key),
         Key: restoredKey,
       })
     );

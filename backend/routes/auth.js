@@ -96,11 +96,16 @@ router.post("/login", async (req, res) => {
   const user = getUserByEmail(email);
   const salt = user?.passwordSalt || "cloudbox-invalid-account";
   const passwordHash = await hashPassword(password, salt);
+  const expectedHash = user?.passwordHash || "";
+  const candidateBuf = Buffer.from(passwordHash, "hex");
+  const expectedBuf = Buffer.from(expectedHash, "hex");
 
-  if (!user || !crypto.timingSafeEqual(
-    Buffer.from(passwordHash, "hex"),
-    Buffer.from(user.passwordHash, "hex")
-  )) {
+  if (
+    !user ||
+    candidateBuf.length === 0 ||
+    candidateBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(candidateBuf, expectedBuf)
+  ) {
     return res.status(401).json({ error: "Email or password is incorrect" });
   }
 

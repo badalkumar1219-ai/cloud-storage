@@ -48,6 +48,7 @@ export function AuthProvider({ children }) {
       console.error("Logout error:", err);
     }
     setUser(null);
+    setCanUpload(false);
   }
 
   async function handleLogin(credentials) {

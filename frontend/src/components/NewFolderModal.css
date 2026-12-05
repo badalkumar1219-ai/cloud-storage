@@ -1,11 +1,12 @@
 /* ============================================
-   NewFolderModal Styles
+   NewFolderModal Styles – Warm Stone Backdrop
    ============================================ */
 
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(36, 33, 29, 0.45);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -14,52 +15,124 @@
 }
 
 .modal-card {
-  background: #ffffff;
-  border-radius: 16px;
-  padding: 28px 32px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: 24px;
   width: 100%;
-  max-width: 400px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  max-width: 430px;
+  box-shadow: var(--shadow-lg);
+  animation: modalIn 0.18s ease-out;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-icon-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
 }
 
 .modal-title {
-  font-size: 18px;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.modal-subtitle {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.modal-close:hover {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+.modal-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
   font-weight: 600;
-  color: #202124;
-  margin: 0 0 20px 0;
+  color: var(--text-secondary);
 }
 
 .modal-input {
   width: 100%;
-  padding: 12px 16px;
-  border: 2px solid #e0e0e0;
-  border-radius: 8px;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-subtle);
   font-size: 14px;
-  color: #3c4043;
+  color: var(--text-primary);
   outline: none;
-  transition: border-color 0.2s;
-  box-sizing: border-box;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
 .modal-input:focus {
+  background: var(--bg-surface);
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(184, 92, 56, 0.14);
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 22px;
 }
 
 .modal-btn {
-  padding: 10px 24px;
-  border-radius: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
   border: none;
   cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
-  transition: background 0.2s;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.15s, filter 0.15s;
 }
 
 .modal-btn:disabled {
@@ -68,19 +141,20 @@
 }
 
 .modal-btn-cancel {
-  background: #f1f3f4;
-  color: #3c4043;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
 }
 
 .modal-btn-cancel:hover:not(:disabled) {
-  background: #e0e0e0;
+  background: var(--border-subtle);
 }
 
 .modal-btn-create {
-  background: var(--color-accent);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-bright));
+  color: #fffefb;
+  box-shadow: var(--shadow-accent);
 }
 
 .modal-btn-create:hover:not(:disabled) {
-  background: var(--color-accent-hover);
+  filter: brightness(1.06);
 }

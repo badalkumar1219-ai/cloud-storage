@@ -1,0 +1,82 @@
+/* ============================================
+   FileBadge Styles – Dry Pastel Icon Badges
+   ============================================ */
+
+.file-badge {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.file-badge-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.file-badge-md {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.file-badge-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+/* Warm Sand / Ochre */
+.tone-folder {
+  background: #f8eed9;
+  color: #a96d1e;
+}
+
+/* Dusty Rose */
+.tone-rose {
+  background: #fae8ea;
+  color: #b5485d;
+}
+
+/* Soft Slate Sky */
+.tone-blue {
+  background: #e8f1f8;
+  color: #3f6d93;
+}
+
+/* Muted Sage Mint */
+.tone-emerald {
+  background: #e7f3ec;
+  color: #3f7a5e;
+}
+
+/* Light Apricot Clay */
+.tone-amber {
+  background: #fbeee4;
+  color: #b85c38;
+}
+
+/* Pale Lavender Dust */
+.tone-violet {
+  background: #f1ecf9;
+  color: #70589c;
+}
+
+/* Soft Blush Plum */
+.tone-pink {
+  background: #f8eaf2;
+  color: #a34d7b;
+}
+
+/* Light Periwinkle Mist */
+.tone-indigo {
+  background: #eaedf8;
+  color: #4d5c99;
+}
+
+/* Warm Stone Neutral */
+.tone-slate {
+  background: #efeae1;
+  color: #5e584f;
+}

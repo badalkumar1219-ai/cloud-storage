@@ -1,67 +1,138 @@
 // ============================================
-// Header – Top bar with search (Complete)
+// Header – Glassmorphic Top Bar & Search
 // ============================================
 
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
+import { MenuIcon, SearchIcon, CloseIcon, LogOutIcon } from "./Icons";
 import "./Header.css";
 
 function Header({ onMenuToggle, searchQuery, onSearchChange }) {
-  const { user, demoMode, logout } = useAuth();
+  const { user, demoMode, canUpload, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  // Close user menu on outside click or Escape
+  useEffect(() => {
+    function handleOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleKey(e) {
+      if (e.key === "Escape") setMenuOpen(false);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, []);
 
   return (
     <header className="header">
       {/* Hamburger for mobile */}
-      <button className="menu-toggle" onClick={onMenuToggle}>
-        ☰
+      <button
+        className="menu-toggle"
+        onClick={onMenuToggle}
+        aria-label="Toggle navigation menu"
+      >
+        <MenuIcon size={20} />
       </button>
 
       {/* Search Bar */}
       <div className="search-wrapper">
-        <span className="search-icon">🔍</span>
+        <span className="search-icon">
+          <SearchIcon size={16} />
+        </span>
         <input
+          ref={searchInputRef}
           type="text"
           className="search-input"
           placeholder="Search files and folders…"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
         />
-        {searchQuery && (
+        {searchQuery ? (
           <button
             className="search-clear"
             onClick={() => onSearchChange("")}
+            aria-label="Clear search"
           >
-            ✕
+            <CloseIcon size={14} />
           </button>
+        ) : (
+          <kbd className="search-kbd">Ctrl K</kbd>
         )}
       </div>
 
       {/* Right actions */}
       <div className="header-actions">
-        {demoMode && <span className="demo-badge">DEMO</span>}
+        {demoMode ? (
+          <span className="status-pill demo">
+            <span className="status-dot" />
+            Demo Mode
+          </span>
+        ) : (
+          <span className="status-pill live">
+            <span className="status-dot" />
+            S3 Connected
+          </span>
+        )}
 
         {/* User avatar / profile */}
         {user && (
-          <div className="user-menu">
-            {user.avatar ? (
-              <img
-                src={user.avatar}
-                alt={user.name}
-                className="avatar-img"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="avatar" title={user.name}>
-                {user.name?.charAt(0)?.toUpperCase() || "U"}
+          <div className="user-menu" ref={menuRef}>
+            <button
+              type="button"
+              className="user-trigger"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+            >
+              {user.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user.name}
+                  className="avatar-img"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="avatar">
+                  {user.name?.charAt(0)?.toUpperCase() || "U"}
+                </div>
+              )}
+              <span className="user-trigger-name">{user.name}</span>
+            </button>
+
+            {menuOpen && (
+              <div className="user-dropdown" role="menu">
+                <div className="user-dropdown-head">
+                  <p className="user-name">{user.name}</p>
+                  <p className="user-email">{user.email}</p>
+                  <span className={`user-role-tag ${canUpload ? "admin" : "viewer"}`}>
+                    {canUpload ? "Upload Enabled" : "Standard Access"}
+                  </span>
+                </div>
+                <hr className="user-divider" />
+                <button
+                  className="logout-btn"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    logout();
+                  }}
+                >
+                  <LogOutIcon size={15} />
+                  <span>Sign out</span>
+                </button>
               </div>
             )}
-            <div className="user-dropdown">
-              <p className="user-name">{user.name}</p>
-              <p className="user-email">{user.email}</p>
-              <hr className="user-divider" />
-              <button className="logout-btn" onClick={logout}>
-                Sign out
-              </button>
-            </div>
           </div>
         )}
       </div>

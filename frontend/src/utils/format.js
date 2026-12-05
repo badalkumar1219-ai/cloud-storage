@@ -2,12 +2,11 @@
 // Format Utilities
 // ============================================
 // Helper functions for displaying file sizes,
-// dates, and file type icons.
+// dates, file types, and visual categories.
 // ============================================
 
 /**
  * Convert bytes to a human-readable size string.
- * Example: 1536000 → "1.5 MB"
  */
 export function formatFileSize(bytes) {
   if (!bytes || bytes === 0) return "—";
@@ -26,7 +25,6 @@ export function formatFileSize(bytes) {
 
 /**
  * Format a date string to a short readable format.
- * Example: "2026-10-18T10:30:00Z" → "Oct 18, 2026"
  */
 export function formatDate(dateString) {
   if (!dateString) return "—";
@@ -40,7 +38,7 @@ export function formatDate(dateString) {
 }
 
 /**
- * Get a display-friendly file type from a MIME type or filename.
+ * Get a display-friendly file type from a filename.
  */
 export function getFileType(file) {
   if (file.isFolder) return "Folder";
@@ -52,6 +50,7 @@ export function getFileType(file) {
     docx: "Document",
     xls: "Spreadsheet",
     xlsx: "Spreadsheet",
+    csv: "Spreadsheet",
     ppt: "Presentation",
     pptx: "Presentation",
     jpg: "Image",
@@ -63,11 +62,14 @@ export function getFileType(file) {
     mp4: "Video",
     mov: "Video",
     avi: "Video",
+    mkv: "Video",
     mp3: "Audio",
     wav: "Audio",
     zip: "Archive",
     rar: "Archive",
     "7z": "Archive",
+    tar: "Archive",
+    gz: "Archive",
     txt: "Text",
     md: "Markdown",
     js: "JavaScript",
@@ -87,11 +89,44 @@ export function getFileType(file) {
 }
 
 /**
- * Get an emoji icon for a file based on its type.
+ * Get visual badge tone and icon category for a file or folder.
+ */
+export function getFileCategory(file) {
+  if (file.isFolder) {
+    return { key: "folder", tone: "folder", label: "Folder" };
+  }
+
+  const type = getFileType(file);
+  if (type === "PDF") return { key: "pdf", tone: "rose", label: "PDF" };
+  if (type === "Document" || type === "Text" || type === "Markdown") {
+    return { key: "doc", tone: "blue", label: type };
+  }
+  if (type === "Spreadsheet") {
+    return { key: "sheet", tone: "emerald", label: type };
+  }
+  if (type === "Presentation") {
+    return { key: "slide", tone: "amber", label: type };
+  }
+  if (type === "Image" || type === "Design" || type === "Photoshop" || type === "Illustrator") {
+    return { key: "image", tone: "violet", label: type };
+  }
+  if (type === "Video" || type === "Audio") {
+    return { key: "video", tone: "pink", label: type };
+  }
+  if (type === "Archive") {
+    return { key: "archive", tone: "slate", label: type };
+  }
+  if (["JavaScript", "TypeScript", "Stylesheet", "HTML", "JSON"].includes(type)) {
+    return { key: "code", tone: "indigo", label: type };
+  }
+  return { key: "file", tone: "slate", label: type };
+}
+
+/**
+ * Legacy emoji helper retained for compatibility.
  */
 export function getFileIcon(file) {
   if (file.isFolder) return "📁";
-
   const type = getFileType(file);
   const iconMap = {
     PDF: "📄",
@@ -113,6 +148,5 @@ export function getFileIcon(file) {
     Photoshop: "🎨",
     Illustrator: "🎨",
   };
-
   return iconMap[type] || "📄";
 }

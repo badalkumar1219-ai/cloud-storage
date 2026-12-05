@@ -1,4 +1,10 @@
-import { formatDate, formatFileSize, getFileIcon } from "../utils/format";
+// ============================================
+// DashboardOverview – 3-Card Bento Analytics
+// ============================================
+
+import { formatDate, formatFileSize } from "../utils/format";
+import { HardDriveIcon, FolderIcon, ClockIcon, ChevronRightIcon } from "./Icons";
+import FileBadge from "./FileBadge";
 import "./DashboardOverview.css";
 
 function DashboardOverview({
@@ -8,9 +14,12 @@ function DashboardOverview({
   onViewRecent,
 }) {
   const usedPercent =
-    storageLimit > 0
-      ? Math.min((storageUsed / storageLimit) * 100, 100)
-      : 0;
+    storageLimit > 0 ? Math.min((storageUsed / storageLimit) * 100, 100) : 0;
+  const availableBytes = Math.max(storageLimit - storageUsed, 0);
+
+  const folderCount = files.filter((file) => file.isFolder).length;
+  const fileCount = files.filter((file) => !file.isFolder).length;
+
   const recentFiles = [...files]
     .filter((file) => !file.isFolder)
     .sort(
@@ -18,22 +27,28 @@ function DashboardOverview({
         new Date(b.lastModified || 0).getTime() -
         new Date(a.lastModified || 0).getTime()
     )
-    .slice(0, 4);
+    .slice(0, 3);
 
   return (
-    <section className="dashboard-overview" aria-label="Storage and recent activity">
+    <section className="dashboard-overview" aria-label="Workspace overview">
+      {/* Storage Space Card */}
       <article className="overview-card storage-summary">
         <div className="overview-card-heading">
-          <span className="overview-icon" aria-hidden="true">☁️</span>
-          <div>
-            <h2>Storage overview</h2>
-            <p>Your CloudBox space</p>
+          <div className="overview-icon indigo">
+            <HardDriveIcon size={18} />
           </div>
+          <div>
+            <h2>Storage Quota</h2>
+            <p>CloudBox S3 capacity</p>
+          </div>
+          <span className="overview-pill">{Math.round(usedPercent)}% used</span>
         </div>
+
         <div className="storage-summary-total">
           <strong>{formatFileSize(storageUsed)}</strong>
-          <span>of {formatFileSize(storageLimit)} used</span>
+          <span>of {formatFileSize(storageLimit)}</span>
         </div>
+
         <div
           className="overview-progress"
           role="progressbar"
@@ -42,32 +57,72 @@ function DashboardOverview({
           aria-valuemax="100"
           aria-valuenow={Math.round(usedPercent)}
         >
-          <span style={{ width: `${usedPercent}%` }} />
+          <span style={{ width: `${Math.max(usedPercent, usedPercent > 0 ? 3 : 0)}%` }} />
         </div>
+
         <p className="storage-summary-note">
-          {Math.max(storageLimit - storageUsed, 0) > 0
-            ? `${formatFileSize(Math.max(storageLimit - storageUsed, 0))} available`
+          {availableBytes > 0
+            ? `${formatFileSize(availableBytes)} available in your vault`
             : "Storage limit reached"}
         </p>
       </article>
 
+      {/* Library Snapshot Card */}
+      <article className="overview-card library-snapshot">
+        <div className="overview-card-heading">
+          <div className="overview-icon sky">
+            <FolderIcon size={18} filled />
+          </div>
+          <div>
+            <h2>Library Snapshot</h2>
+            <p>Current folder contents</p>
+          </div>
+        </div>
+
+        <div className="snapshot-metrics">
+          <div className="snapshot-metric">
+            <span className="snapshot-value">{fileCount}</span>
+            <span className="snapshot-label">
+              {fileCount === 1 ? "File" : "Files"}
+            </span>
+          </div>
+          <div className="snapshot-divider" aria-hidden="true" />
+          <div className="snapshot-metric">
+            <span className="snapshot-value">{folderCount}</span>
+            <span className="snapshot-label">
+              {folderCount === 1 ? "Folder" : "Folders"}
+            </span>
+          </div>
+        </div>
+
+        <p className="snapshot-foot">
+          Organized with instant search, folder nesting, and link sharing.
+        </p>
+      </article>
+
+      {/* Recent Activity Card */}
       <article className="overview-card recent-activity">
         <div className="recent-activity-heading">
-          <div>
-            <h2>Recent activity</h2>
-            <p>Your latest updated files</p>
+          <div className="overview-card-heading">
+            <div className="overview-icon emerald">
+              <ClockIcon size={18} />
+            </div>
+            <div>
+              <h2>Recent Activity</h2>
+              <p>Latest modified files</p>
+            </div>
           </div>
-          <button type="button" onClick={onViewRecent}>
-            View all
+          <button type="button" className="view-all-btn" onClick={onViewRecent}>
+            <span>View all</span>
+            <ChevronRightIcon size={14} />
           </button>
         </div>
+
         {recentFiles.length > 0 ? (
           <ul className="recent-activity-list">
             {recentFiles.map((file) => (
               <li key={file.id}>
-                <span className="recent-file-icon" aria-hidden="true">
-                  {getFileIcon(file)}
-                </span>
+                <FileBadge file={file} size="sm" />
                 <div className="recent-file-details">
                   <span className="recent-file-name" title={file.name}>
                     {file.name}
@@ -80,7 +135,9 @@ function DashboardOverview({
             ))}
           </ul>
         ) : (
-          <p className="recent-activity-empty">No recent files to show yet.</p>
+          <p className="recent-activity-empty">
+            No files in this location yet.
+          </p>
         )}
       </article>
     </section>

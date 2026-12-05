@@ -1,9 +1,10 @@
 // ============================================
-// UploadArea – Drag-and-drop upload (Complete)
+// UploadArea – Interactive Dropzone
 // ============================================
 
 import { useState, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
+import { UploadIcon } from "./Icons";
 import "./UploadArea.css";
 
 function UploadArea({ onFilesSelected, uploading }) {
@@ -39,7 +40,6 @@ function UploadArea({ onFilesSelected, uploading }) {
     if (files.length > 0) {
       onFilesSelected(files);
     }
-    // Reset so the same file can be selected again
     e.target.value = "";
   }
 
@@ -52,6 +52,14 @@ function UploadArea({ onFilesSelected, uploading }) {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
     >
       <input
         ref={fileInputRef}
@@ -62,22 +70,35 @@ function UploadArea({ onFilesSelected, uploading }) {
       />
 
       {uploading ? (
-        <>
-          <div className="upload-spinner"></div>
-          <h3 className="upload-title">Uploading…</h3>
-          <p className="upload-subtitle">Please wait while your files are being uploaded</p>
-        </>
-      ) : (
-        <>
-          <div className="upload-icon">☁️</div>
-          <h3 className="upload-title">Drop files here to upload</h3>
-          <p className="upload-subtitle">or click to browse your computer</p>
-          {demoMode && (
-            <p className="upload-note">
-              ⚠️ Configure AWS S3 credentials to enable real uploads
+        <div className="upload-inner">
+          <div className="upload-spinner" />
+          <div className="upload-copy">
+            <h3 className="upload-title">Uploading to CloudBox…</h3>
+            <p className="upload-subtitle">
+              Encrypting and transferring your files to AWS S3
             </p>
-          )}
-        </>
+          </div>
+        </div>
+      ) : (
+        <div className="upload-inner">
+          <div className="upload-icon-badge">
+            <UploadIcon size={22} />
+          </div>
+          <div className="upload-copy">
+            <h3 className="upload-title">
+              Drop files here or <span className="upload-browse">browse computer</span>
+            </h3>
+            <p className="upload-subtitle">
+              Upload up to 10 files at once (50 MB max per file)
+            </p>
+            {demoMode && (
+              <p className="upload-note">
+                Configure AWS S3 credentials in backend/.env to enable uploads
+              </p>
+            )}
+          </div>
+          <span className="upload-cta-pill">Select files</span>
+        </div>
       )}
     </div>
   );

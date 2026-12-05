@@ -2,7 +2,7 @@
 // ShareModal – Share a file by email or link
 // ============================================
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   shareFile,
   createShareLink,
@@ -10,6 +10,14 @@ import {
   removeShare,
   deleteShareLink,
 } from "../services/api";
+import {
+  ShareIcon,
+  CloseIcon,
+  LinkIcon,
+  CopyIcon,
+  CheckIcon,
+  TrashIcon,
+} from "./Icons";
 import "./ShareModal.css";
 
 function ShareModal({ isOpen, file, onClose, onToast }) {
@@ -17,34 +25,43 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
   const [permission, setPermission] = useState("download");
   const [loading, setLoading] = useState(false);
 
-  // Existing shares & links for this file
   const [shares, setShares] = useState([]);
   const [links, setLinks] = useState([]);
   const [shareLink, setShareLink] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState("");
 
-  // Load existing shares when modal opens
-  useEffect(() => {
-    if (isOpen && file) {
-      loadFileShares();
-      setEmail("");
-      setShareLink("");
-      setCopied(false);
-    }
-  }, [isOpen, file]);
-
-  async function loadFileShares() {
+  const loadFileShares = useCallback(async () => {
+    if (!file) return;
     try {
       const data = await getFileShares(file.key);
       setShares(data.shares || []);
       setLinks(data.links || []);
     } catch (err) {
-      // Not critical – just means we can't show existing shares
       console.error("Failed to load shares:", err);
     }
-  }
+  }, [file]);
 
-  // ─── Share by email ─────────────────────────
+  useEffect(() => {
+    if (isOpen && file) {
+      loadFileShares();
+      setEmail("");
+      setShareLink("");
+      setCopiedId("");
+    } else {
+      setShares([]);
+      setLinks([]);
+    }
+  }, [isOpen, file, loadFileShares]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleKey(e) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [isOpen, onClose]);
+
   async function handleShareByEmail(e) {
     e.preventDefault();
     const trimmed = email.trim();
@@ -61,7 +78,7 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
       });
       onToast(`Shared "${file.name}" with ${trimmed}`, "success");
       setEmail("");
-      loadFileShares(); // Refresh the list
+      loadFileShares();
     } catch (err) {
       onToast(err.message, "error");
     } finally {
@@ -69,7 +86,6 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
     }
   }
 
-  // ─── Create share link ──────────────────────
   async function handleCreateLink() {
     setLoading(true);
     try {
@@ -89,19 +105,17 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
     }
   }
 
-  // ─── Copy link to clipboard ────────────────
-  async function handleCopyLink() {
+  async function handleCopyText(text, id) {
     try {
-      await navigator.clipboard.writeText(shareLink);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(""), 2000);
       onToast("Link copied to clipboard!", "success");
     } catch {
       onToast("Failed to copy link", "error");
     }
   }
 
-  // ─── Remove a share ────────────────────────
   async function handleRemoveShare(shareId, recipientEmail) {
     try {
       await removeShare(shareId);
@@ -112,7 +126,6 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
     }
   }
 
-  // ─── Delete a link ─────────────────────────
   async function handleDeleteLink(linkId) {
     try {
       await deleteShareLink(linkId);
@@ -128,21 +141,43 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="share-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="share-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="share-header">
-          <h2>🔗 Share "{file.name}"</h2>
-          <button className="share-close" onClick={onClose}>✕</button>
+          <div className="share-title-group">
+            <span className="modal-icon-badge">
+              <ShareIcon size={17} />
+            </span>
+            <div>
+              <h2 id="share-modal-title">Share File</h2>
+              <p className="share-file-subtitle" title={file.name}>
+                {file.name}
+              </p>
+            </div>
+          </div>
+          <button
+            className="share-close"
+            onClick={onClose}
+            aria-label="Close share dialog"
+          >
+            <CloseIcon size={16} />
+          </button>
         </div>
 
         {/* Share by email */}
         <div className="share-section">
-          <h3>Share with people</h3>
+          <h3>Invite people</h3>
           <form className="share-email-form" onSubmit={handleShareByEmail}>
             <input
               type="email"
               className="share-email-input"
-              placeholder="Enter email address…"
+              placeholder="colleague@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={loading}
@@ -160,20 +195,22 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
               className="share-send-btn"
               disabled={!email.trim() || loading}
             >
-              {loading ? "…" : "Share"}
+              {loading ? "…" : "Invite"}
             </button>
           </form>
         </div>
 
         {/* People with access */}
         {shares.length > 0 && (
-          <div className="share-section">
+          <div className="share-section share-people-section">
             <h3>People with access</h3>
             <ul className="share-people-list">
               {shares.map((s) => (
                 <li key={s.id} className="share-person">
                   <div className="share-person-info">
-                    <span className="share-person-icon">👤</span>
+                    <span className="share-person-avatar">
+                      {s.sharedWithEmail?.charAt(0)?.toUpperCase() || "U"}
+                    </span>
                     <div>
                       <p className="share-person-email">{s.sharedWithEmail}</p>
                       <p className="share-person-perm">
@@ -185,8 +222,9 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
                     className="share-remove-btn"
                     onClick={() => handleRemoveShare(s.id, s.sharedWithEmail)}
                     title="Remove access"
+                    aria-label={`Remove ${s.sharedWithEmail}`}
                   >
-                    ✕
+                    <CloseIcon size={14} />
                   </button>
                 </li>
               ))}
@@ -194,43 +232,47 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
           </div>
         )}
 
-        {/* Divider */}
         <hr className="share-divider" />
 
         {/* Share link */}
         <div className="share-section">
-          <h3>Get a shareable link</h3>
+          <h3>Shareable link</h3>
 
           {links.length > 0 ? (
             <div className="share-existing-links">
-              {links.map((l) => (
-                <div key={l.linkId} className="share-link-row">
-                  <input
-                    type="text"
-                    className="share-link-display"
-                    value={`${window.location.origin}/api/share/link/${l.linkId}`}
-                    readOnly
-                    onClick={(e) => e.target.select()}
-                  />
-                  <button
-                    className="share-copy-btn"
-                    onClick={() => {
-                      const url = `${window.location.origin}/api/share/link/${l.linkId}`;
-                      navigator.clipboard.writeText(url);
-                      onToast("Link copied!", "success");
-                    }}
-                  >
-                    📋
-                  </button>
-                  <button
-                    className="share-delete-link-btn"
-                    onClick={() => handleDeleteLink(l.linkId)}
-                    title="Delete link"
-                  >
-                    🗑️
-                  </button>
-                </div>
-              ))}
+              {links.map((l) => {
+                const url = `${window.location.origin}/api/share/link/${l.linkId}`;
+                const isCopied = copiedId === l.linkId;
+                return (
+                  <div key={l.linkId} className="share-link-row">
+                    <input
+                      type="text"
+                      className="share-link-display"
+                      value={url}
+                      readOnly
+                      onClick={(e) => e.target.select()}
+                    />
+                    <button
+                      type="button"
+                      className={`share-copy-btn ${isCopied ? "copied" : ""}`}
+                      onClick={() => handleCopyText(url, l.linkId)}
+                      title="Copy link"
+                      aria-label="Copy share link"
+                    >
+                      {isCopied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="share-delete-link-btn"
+                      onClick={() => handleDeleteLink(l.linkId)}
+                      title="Delete link"
+                      aria-label="Delete share link"
+                    >
+                      <TrashIcon size={15} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           ) : shareLink ? (
             <div className="share-link-row">
@@ -242,19 +284,23 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
                 onClick={(e) => e.target.select()}
               />
               <button
-                className="share-copy-btn"
-                onClick={handleCopyLink}
+                type="button"
+                className={`share-copy-btn ${copiedId === "new" ? "copied" : ""}`}
+                onClick={() => handleCopyText(shareLink, "new")}
+                title="Copy link"
               >
-                {copied ? "✅" : "📋"}
+                {copiedId === "new" ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
               </button>
             </div>
           ) : (
             <button
+              type="button"
               className="share-create-link-btn"
               onClick={handleCreateLink}
               disabled={loading}
             >
-              🔗 Create link
+              <LinkIcon size={16} />
+              <span>Create shareable link</span>
             </button>
           )}
         </div>
