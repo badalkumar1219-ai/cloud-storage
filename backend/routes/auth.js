@@ -257,8 +257,10 @@ async function handleCognitoCallback(req, res) {
   }
 
   if (req.query?.error) {
+    const safeError = String(req.query.error).slice(0, 64);
+    console.error("Cognito authorize error:", safeError);
     const errorCode =
-      req.query.error === "access_denied" ? "access_denied" : "cognito_error";
+      safeError === "access_denied" ? "access_denied" : "cognito_error";
     return res.redirect(buildClientRedirect({ authError: errorCode }));
   }
 

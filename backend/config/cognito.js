@@ -39,7 +39,7 @@ function getCognitoConfig() {
   const logoutUri = (process.env.COGNITO_LOGOUT_URI || clientUrl)
     .trim()
     .replace(/\/+$/, "");
-  const scopes = (process.env.COGNITO_SCOPES || "openid email profile").trim();
+  const scopes = (process.env.COGNITO_SCOPES || "openid email").trim();
 
   return {
     region,
