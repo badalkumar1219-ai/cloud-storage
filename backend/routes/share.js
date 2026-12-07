@@ -108,6 +108,9 @@ router.post("/", isAuthenticated, (req, res) => {
 // ─── FILES SHARED WITH ME ───────────────────────────
 router.get("/shared-with-me", isAuthenticated, (req, res) => {
   try {
+    if (req.userEmailVerified === false) {
+      return res.json({ files: [] });
+    }
     const myEmail = req.user.email.toLowerCase();
     const shares = getShares().filter(
       (s) => s.sharedWithEmail === myEmail
@@ -337,7 +340,10 @@ router.get("/download/:shareId", isAuthenticated, async (req, res) => {
     }
 
     // Only the recipient can download
-    if (share.sharedWithEmail !== req.user.email.toLowerCase()) {
+    if (
+      req.userEmailVerified === false ||
+      share.sharedWithEmail !== req.user.email.toLowerCase()
+    ) {
       return res.status(403).json({ error: "You don't have access to this file" });
     }
 

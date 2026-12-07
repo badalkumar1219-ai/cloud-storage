@@ -9,6 +9,7 @@ import {
   getFileShares,
   removeShare,
   deleteShareLink,
+  getPublicShareLinkUrl,
 } from "../services/api";
 import {
   ShareIcon,
@@ -241,7 +242,7 @@ function ShareModal({ isOpen, file, onClose, onToast }) {
           {links.length > 0 ? (
             <div className="share-existing-links">
               {links.map((l) => {
-                const url = `${window.location.origin}/api/share/link/${l.linkId}`;
+                const url = getPublicShareLinkUrl(l.linkId);
                 const isCopied = copiedId === l.linkId;
                 return (
                   <div key={l.linkId} className="share-link-row">

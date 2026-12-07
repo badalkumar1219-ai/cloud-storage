@@ -1,15 +1,19 @@
-const { getUserById } = require("../config/userStore");
+const { getUserRecordById, toPublicUser } = require("../config/userStore");
 
 function isAuthenticated(req, res, next) {
-  const user = req.session?.userId ? getUserById(req.session.userId) : null;
-  if (!user) {
+  const record = req.session?.userId
+    ? getUserRecordById(req.session.userId)
+    : null;
+  if (!record) {
     return res.status(401).json({ error: "Not authenticated. Please sign in." });
   }
-  req.user = user;
+  req.user = toPublicUser(record);
+  req.userEmailVerified = record.emailVerified !== false;
   return next();
 }
 
-function isAuthorizedUploader(user) {
+function isAuthorizedUploader(user, emailVerified = true) {
+  if (!emailVerified) return false;
   const authorizedEmail = process.env.UPLOAD_AUTHORIZED_EMAIL?.trim().toLowerCase();
   const userEmail = user?.email?.trim().toLowerCase();
 
@@ -17,7 +21,7 @@ function isAuthorizedUploader(user) {
 }
 
 function requireAuthorizedUploader(req, res, next) {
-  if (!isAuthorizedUploader(req.user)) {
+  if (!isAuthorizedUploader(req.user, req.userEmailVerified !== false)) {
     return res.status(403).json({
       error: "File uploads are restricted to the authorized account.",
     });

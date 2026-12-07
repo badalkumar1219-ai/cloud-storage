@@ -37,7 +37,14 @@ import {
 import "./App.css";
 
 function App() {
-  const { user, loading: authLoading, demoMode, canUpload } = useAuth();
+  const {
+    user,
+    loading: authLoading,
+    demoMode,
+    canUpload,
+    authNotice,
+    clearAuthNotice,
+  } = useAuth();
 
   // ─── State ──────────────────────────────────────────
   const [activeNav, setActiveNav] = useState("my-files");
@@ -69,6 +76,13 @@ function App() {
         : `${Date.now()}-${Math.random()}`;
     setToasts((prev) => [...prev, { id, message, type }]);
   }
+
+  useEffect(() => {
+    if (user && authNotice) {
+      addToast(authNotice.message, authNotice.type || "info");
+      clearAuthNotice?.();
+    }
+  }, [user, authNotice, clearAuthNotice]);
 
   // ─── Load files when nav or folder changes ─────────
   const loadFiles = useCallback(async () => {

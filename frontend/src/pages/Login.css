@@ -240,6 +240,91 @@
   line-height: 1.5;
 }
 
+.auth-migration-badge {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent-border);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.cognito-auth-block {
+  margin-bottom: 16px;
+}
+
+.cognito-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: background 0.18s, border-color 0.18s, transform 0.15s;
+}
+
+.cognito-btn:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+  transform: translateY(-1px);
+}
+
+.cognito-btn:disabled {
+  opacity: 0.68;
+  cursor: wait;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.btn-spinner.dark {
+  border-color: rgba(36, 33, 29, 0.22);
+  border-top-color: var(--text-primary);
+}
+
+.auth-secondary-link {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  padding: 4px;
+}
+
+.auth-secondary-link:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
 .auth-form {
   display: flex;
   flex-direction: column;

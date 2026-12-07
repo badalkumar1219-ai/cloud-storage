@@ -4,12 +4,27 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
-import { MenuIcon, SearchIcon, CloseIcon, LogOutIcon } from "./Icons";
+import {
+  MenuIcon,
+  SearchIcon,
+  CloseIcon,
+  LogOutIcon,
+  ShieldLockIcon,
+} from "./Icons";
 import "./Header.css";
 
 function Header({ onMenuToggle, searchQuery, onSearchChange }) {
-  const { user, demoMode, canUpload, logout } = useAuth();
+  const {
+    user,
+    demoMode,
+    canUpload,
+    cognitoEnabled,
+    authProvider,
+    linkCognito,
+    logout,
+  } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef(null);
   const searchInputRef = useRef(null);
 
@@ -34,6 +49,16 @@ function Header({ onMenuToggle, searchQuery, onSearchChange }) {
       document.removeEventListener("keydown", handleKey);
     };
   }, []);
+
+  async function handleLogoutClick() {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      setMenuOpen(false);
+    }
+  }
 
   return (
     <header className="header">
@@ -116,20 +141,36 @@ function Header({ onMenuToggle, searchQuery, onSearchChange }) {
                 <div className="user-dropdown-head">
                   <p className="user-name">{user.name}</p>
                   <p className="user-email">{user.email}</p>
-                  <span className={`user-role-tag ${canUpload ? "admin" : "viewer"}`}>
-                    {canUpload ? "Upload Enabled" : "Standard Access"}
-                  </span>
+                  <div className="user-role-row">
+                    <span className={`user-role-tag ${canUpload ? "admin" : "viewer"}`}>
+                      {canUpload ? "Upload Enabled" : "Standard Access"}
+                    </span>
+                    {authProvider === "cognito" && (
+                      <span className="user-role-tag cognito">AWS Cognito</span>
+                    )}
+                  </div>
                 </div>
                 <hr className="user-divider" />
+                {cognitoEnabled && authProvider === "local" && (
+                  <button
+                    type="button"
+                    className="link-cognito-btn"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      linkCognito();
+                    }}
+                  >
+                    <ShieldLockIcon size={14} />
+                    <span>Link AWS Cognito</span>
+                  </button>
+                )}
                 <button
                   className="logout-btn"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    logout();
-                  }}
+                  onClick={handleLogoutClick}
+                  disabled={loggingOut}
                 >
                   <LogOutIcon size={15} />
-                  <span>Sign out</span>
+                  <span>{loggingOut ? "Signing out…" : "Sign out"}</span>
                 </button>
               </div>
             )}
